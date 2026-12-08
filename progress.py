@@ -51,20 +51,26 @@ def render(city, year, raised, goal, sample=False):
     # Floor displayed percentages so 99.9% never appears as 100%.
     displayed = int(pct)
     bg, fill = ('#ffffff','linear-gradient(90deg,#149902,#f6ee22)') if pct >= 100 else ('#ffffff','linear-gradient(90deg,#04508b,#149902)')
-    stamp = datetime.now(timezone.utc).strftime('%b %d, %Y %H:%M UTC')
+    stamp = datetime.now(timezone.utc).strftime('%b %d, %Y')
     money = lambda n: f'${n:,.2f}' if n % 1 else f'${n:,.0f}'
     remaining = f'{money(goal-raised)} to go' if pct < 100 else 'Goal achieved!'
     label = 'DEMO DATA · ' if sample else ''
     return f'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Walk4NF {escape(city)} progress</title><style>
-*{{box-sizing:border-box}}body{{margin:0;font:16px/1.25 Arial,sans-serif}}main{{background:{bg};color:#04508b;border:1px solid #c1d2e2;border-radius:10px;padding:12px 16px;max-width:620px}}.eyebrow{{font-size:12px;letter-spacing:.7px;font-weight:bold}}h1{{font-size:20px;margin:4px 0 8px}}.top{{display:flex;align-items:center;justify-content:space-between;gap:12px}}.percent{{font-size:30px;font-weight:800;color:#147d0b;white-space:nowrap}}.track{{background:#c1d2e2;height:13px;border-radius:20px;overflow:hidden}}.fill{{background:{fill};height:100%;width:{min(pct,100):.3f}%}}.bottom{{display:flex;justify-content:space-between;gap:8px;margin-top:7px;font-size:14px}}footer{{margin-top:6px;font-size:10px;color:#506779}}
-</style><main><div class="top"><div><div class="eyebrow">{label}WALK4NF {escape(city.upper())} · {year}</div><h1>{headline}</h1></div><div class="percent">≈{displayed}%</div></div><div class="track" role="progressbar" aria-label="Fundraising progress" aria-valuenow="{min(displayed,100)}" aria-valuemin="0" aria-valuemax="100"><div class="fill"></div></div><div class="bottom"><strong>≈ {money(raised)} raised</strong><span>{money(goal)} goal</span></div><footer>Based on public campaign figures (may be rounded) · Updated {stamp}</footer></main></html>'''
+*{{box-sizing:border-box}}body{{margin:0;font:16px/1.25 Arial,sans-serif}}main{{background:{bg};color:#04508b;border:1px solid #c1d2e2;border-radius:10px;padding:8px 12px;max-width:620px}}.eyebrow{{font-size:12px;letter-spacing:.7px;font-weight:bold}}h1{{font-size:19px;margin:2px 0 4px;line-height:1.15}}.top{{display:flex;align-items:center;justify-content:space-between;gap:12px}}.percent{{font-size:28px;font-weight:800;color:#147d0b;white-space:nowrap}}.track{{background:#c1d2e2;height:10px;border-radius:20px;overflow:hidden}}.fill{{background:{fill};height:100%;width:{min(pct,100):.3f}%}}.bottom{{display:flex;justify-content:space-between;gap:8px;margin-top:4px;font-size:14px}}footer{{margin-top:3px;font-size:10px;color:#506779}}
+</style><main><div class="top"><div><div class="eyebrow">{label}WALK4NF {escape(city.upper())} · {year}</div><h1>{headline}</h1></div><div class="percent">{displayed}%</div></div><div class="track" role="progressbar" aria-label="Fundraising progress" aria-valuenow="{min(displayed,100)}" aria-valuemin="0" aria-valuemax="100"><div class="fill"></div></div><div class="bottom"><strong>≈ {money(raised)} raised</strong><span>{money(goal)} goal</span></div><footer>Updated {stamp} · Figures may be rounded</footer></main></html>'''
 
 def embed(base, slug, city):
     url = escape(base.rstrip('/')+'/progress/'+slug, quote=True)
-    return f'''<section style="max-width:620px;margin:6px auto;font:16px/1.45 Arial,sans-serif;color:#18384e">
-<img src="{url}.png" alt="Walk4NF {escape(city)} fundraising progress and milestone" style="display:block;width:100%;height:auto;border-radius:12px">
-<p style="margin:5px 0;font-size:13px"><a href="{url}.html">View fundraising progress as text</a></p>
-<div style="border-left:4px solid #149902;padding:6px 10px;background:#ffffff;border-radius:6px;margin-top:4px"><strong style="color:#04508b">Your impact could go even further!</strong><p style="margin:5px 0 0">Check with your employer about matching gifts and grants for volunteer time. Your impact could grow at no additional cost to you.</p></div></section>'''
+    return f'''<div class="nf-donation-progress">
+<div class="nf-progress-column">
+<img src="{url}.png" alt="Walk4NF {escape(city, quote=True)} fundraising progress" class="nf-progress-image">
+<a href="{url}.html" class="nf-progress-accessible" target="_blank" rel="noopener">View fundraising progress as text</a>
+</div>
+<div class="nf-employer-column">
+<div class="nf-employer-heading">Your impact could go even further!</div>
+<p>Ask your employer about matching gifts and grants for volunteer time. Increase your impact at no additional cost to you.</p>
+</div>
+</div>'''
 
 def build_progress(config, out, base):
     from playwright.sync_api import sync_playwright
