@@ -4,12 +4,13 @@ from decimal import Decimal
 from playwright.sync_api import sync_playwright
 
 def read_list(page, url, category):
-       target = url.split("?", 1)[0] + "?type=team"
+    target = url.split("?", 1)[0] + "?type=team"
+    print(f"Opening {category} at {target}", flush=True)
     response = page.goto(target, wait_until="domcontentloaded", timeout=60000)
-    print(f"{category}: {page.url} — HTTP {response.status if response else 'unknown'}", flush=True)
+    print(f"HTTP {response.status if response else 'unknown'} at {page.url}", flush=True)
     try:
         if category == "Individuals":
-            page.get_by_role("button", name="Individuals", exact=True).click(timeout=45000)
+            page.get_by_role("button", name=category, exact=True).click(timeout=45000)
         page.get_by_role("heading", name=category, exact=True).wait_for(timeout=45000)
     except Exception:
         print("Page title:", page.title(), flush=True)
@@ -29,7 +30,8 @@ def read_list(page, url, category):
         records.append((match[1], Decimal(match[2].replace(",", ""))))
     if not records or any(a[1] < b[1] for a,b in zip(records, records[1:])):
         raise ValueError(f"Could not validate descending {category} standings on {url}")
-    if len(records)<10 and page.get_by_role("button",name=re.compile("load more|show more|next",re.I)).count():
+    more = page.get_by_role("button", name=re.compile("load more|show more|next", re.I))
+    if len(records) < 10 and any(button.is_enabled() for button in more.all()):
         raise ValueError(f"Check pagination on {url} before publishing")
     return records[:10]
 
