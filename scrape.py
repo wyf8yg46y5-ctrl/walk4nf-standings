@@ -1,5 +1,5 @@
 """Read the accessible standings provided by the public event search interface."""
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 import re
 from decimal import Decimal
 from playwright.sync_api import sync_playwright
@@ -32,7 +32,11 @@ def read_list(page, url, category):
         match = re.search(r"\$\s*([\d,]+(?:\.\d+)?)\s*raised\b", raised, re.I)
         if not name or not match:
             raise ValueError(f"Unreadable {category} card at {url}: {name!r}, {raised!r}")
-        records.append((name, Decimal(match[1].replace(",", ""))))
+        href = card.locator(".p2p-search_supporter-name").get_attribute("href") or ""
+        address = urlsplit(urljoin(url, href))
+        if address.hostname != urlsplit(url).hostname or not re.fullmatch(f"/{kind}/[0-9]+/?", address.path):
+            raise ValueError(f"Unexpected {category} profile for {name}: {href}")
+        records.append((name, Decimal(match[1].replace(",", "")), "https://" + address.hostname + address.path))
     if not records:
         raise ValueError(f"No visible {category} cards at {url}")
     if any(a[1] < b[1] for a, b in zip(records, records[1:])):
@@ -63,6 +67,6 @@ def collect(campaigns):
             for board, category in zip(boards, ("Teams","Individuals")):
                 records = read_list(page, url, category)
                 print(f"{city} / {category}: {len(records)} read; leader {records[0]}")
-                board.extend((name, city, amount) for name, amount in records if amount>0)
+                board.extend((name, city, amount, profile) for name, amount, profile in records if amount>0)
         browser.close()
     return boards

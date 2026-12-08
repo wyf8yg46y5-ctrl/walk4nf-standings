@@ -21,8 +21,8 @@ stamp = "Updated " + datetime.now(timezone.utc).strftime("%b %d, %Y at %H:%M UTC
 sections = []
 for label, records in zip(labels, boards):
     rows = ""
-    for rank, (name, city, amount) in enumerate(sorted(records, key=lambda r:(-r[2], r[0], r[1]))[:10], 1):
-        rows += f'<tr><td>{rank}</td><th scope="row" style="text-align:left;padding:5px">{escape(name)}<small style="display:block;font-weight:400">{escape(city)}</small></th><td style="text-align:right;white-space:nowrap">${amount:,.2f}</td></tr>'
+    for rank, (name, city, amount, profile) in enumerate(sorted(records, key=lambda r:(-r[2], r[0], r[1]))[:10], 1):
+        rows += f'<tr><td>{rank}</td><th scope="row" style="text-align:left;padding:5px"><a href="{escape(profile, quote=True)}">{escape(name)}</a><small style="display:block;font-weight:400">{escape(city)}</small></th><td style="text-align:right;white-space:nowrap">${amount:,.2f}</td></tr>'
     table = f'<table aria-label="{label}" style="width:100%;border-collapse:collapse"><thead><tr><th>#</th><th style="text-align:left">Name / Walk</th><th style="text-align:right">Raised</th></tr></thead><tbody>{rows}</tbody></table>' if rows else '<p>Standings begin with the first funds raised.</p>'
     sections.append(f'<details style="margin:6px 0"><summary style="cursor:pointer;background:#04508b;color:white;border-radius:7px;padding:10px;font-weight:bold">{label}</summary>{table}</details>')
 block = f'<section style="{style}"><strong>Walk4NF {year} · All-walk standings</strong>{"".join(sections)}<small>{stamp}</small></section>'
@@ -51,17 +51,28 @@ for slug, label, column, records in zip(
 ):
     ranking = sorted(records, key=lambda row: (-row[2], row[0], row[1]))[:10]
     lines = []
-    for position, (name, city, amount) in enumerate(ranking, 1):
-        lines.append(f'<tr><td>{position:02d}</td><th scope="row">{escape(name)}<small>{escape(city)}</small></th><td>${amount:,.2f}</td></tr>')
+    for position, (name, city, amount, profile) in enumerate(ranking, 1):
+        lines.append(f'<tr><td>{position:02d}</td><th scope="row"><a href="{escape(profile, quote=True)}">{escape(name)}</a><small>{escape(city)}</small></th><td>${amount:,.2f}</td></tr>')
     table = (f'<table aria-label="{label}"><thead><tr><th>Rank</th><th>{column}</th><th>Raised</th></tr></thead>'
              f'<tbody>{"".join(lines)}</tbody></table>') if lines else '<p>Standings begin with the first funds raised.</p>'
     (out / f"{slug}.html").write_text(
         f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
         f'<title>{label}</title><style>{table_css}</style><main>{table}<footer>Walk4NF {year} · {stamp}</footer></main></html>')
+    row_links = []
+    for pos in range(1, 11):
+        key = f"{slug}-{pos}"
+        landing = f"{slug}.html"
+        if pos <= len(ranking):
+            landing = ranking[pos-1][3]
+        dest = escape(landing, quote=True)
+        (out / f"{key}.html").write_text(f'<!doctype html><meta charset="utf-8"><title>Walk4NF profile</title><meta http-equiv="refresh" content="0;url={dest}"><a href="{dest}">Continue to Walk4NF page</a>')
+        prefix = escape(base, quote=True)
+        row_links.append(f'<a href="{prefix}/{key}.html" style="display:block"><img src="{prefix}/{key}.png" alt="Open {slug} rank {pos}" style="display:block;width:100%;height:auto"></a>')
+    rows_html = "".join(row_links)
     if base:
         snippet = f'''<details style="width:100%;box-sizing:border-box;margin:8px 0;background:white;border:1px solid #c1d2e2;border-radius:15px;overflow:hidden;font-family:system-ui,Arial,sans-serif">
   <summary style="cursor:pointer;color:white;background:linear-gradient(105deg,#04508b,#006453 83%,#176a20);padding:15px 20px;font-size:20px;font-weight:700"><span style="display:inline-block;vertical-align:middle"><small style="display:block;font-size:13px;font-weight:600">Walk4NF · All walks</small>{label}</span></summary>
-  <img src="{escape(base,quote=True)}/{slug}.png" alt="{label}, with rank, walk and amount raised" style="display:block;width:100%;max-width:580px;height:auto;margin:auto">
+  <div style="max-width:580px;margin:auto"><img src="{prefix}/{slug}-header.png" alt="Rank, name, walk and amount raised" style="display:block;width:100%">{rows_html}<img src="{prefix}/{slug}-footer.png" alt="Standings update time" style="display:block;width:100%"></div>
   <p style="margin:8px 16px"><a href="{escape(base,quote=True)}/{slug}.html">View accessible standings table</a></p>
 </details>'''
         snippets.append(snippet)
@@ -77,4 +88,17 @@ with sync_playwright() as driver:
     for slug in ("teams", "fundraisers"):
         page.goto((out / f"{slug}.html").resolve().as_uri())
         page.locator("main").screenshot(path=str(out / f"{slug}.png"))
+        rows = page.locator("tbody tr")
+        if rows.count():
+            page.locator("thead").screenshot(path=str(out / f"{slug}-header.png"))
+        else:
+            page.locator("main p").screenshot(path=str(out / f"{slug}-header.png"))
+        page.locator("footer").screenshot(path=str(out / f"{slug}-footer.png"))
+        for pos in range(1, 11):
+            target = out / f"{slug}-{pos}.png"
+            if pos <= rows.count():
+                rows.nth(pos-1).screenshot(path=str(target))
+            else:
+                import base64
+                target.write_bytes(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAA0gAAAABCAYAAADkWI7iAAAAGklEQVR4nO3BAQ0AAADCoPdP7WYOoAAAALgBDSEAAcHKDnwAAAAASUVORK5CYII="))
     browser.close()
