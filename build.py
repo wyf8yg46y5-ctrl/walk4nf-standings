@@ -61,9 +61,20 @@ for slug, label, column, records in zip(
     if base:
         snippet = f'''<details style="width:100%;box-sizing:border-box;margin:8px 0;background:white;border:1px solid #c1d2e2;border-radius:15px;overflow:hidden;font-family:system-ui,Arial,sans-serif">
   <summary style="cursor:pointer;color:white;background:linear-gradient(105deg,#04508b,#006453 83%,#176a20);padding:15px 20px;font-size:20px;font-weight:700"><span style="display:inline-block;vertical-align:middle"><small style="display:block;font-size:13px;font-weight:600">Walk4NF · All walks</small>{label}</span></summary>
-  <iframe src="{escape(base,quote=True)}/{slug}.html" title="{label} across all Walk4NF events" loading="lazy" width="100%" height="640" style="display:block;width:100%;height:640px;border:0"></iframe>
+  <img src="{escape(base,quote=True)}/{slug}.png" alt="{label}, with rank, walk and amount raised" style="display:block;width:100%;max-width:580px;height:auto;margin:auto">
+  <p style="margin:8px 16px"><a href="{escape(base,quote=True)}/{slug}.html">View accessible standings table</a></p>
 </details>'''
         snippets.append(snippet)
         (out / f"embed-{slug}.txt").write_text(snippet)
 if snippets:
     (out / "embed.txt").write_text("\n".join(snippets))
+
+# Render the same ranked HTML into sharp, responsive images for campaign blocks.
+from playwright.sync_api import sync_playwright
+with sync_playwright() as driver:
+    browser = driver.chromium.launch(channel="chromium")
+    page = browser.new_page(viewport={"width": 420, "height": 720}, device_scale_factor=2)
+    for slug in ("teams", "fundraisers"):
+        page.goto((out / f"{slug}.html").resolve().as_uri())
+        page.locator("main").screenshot(path=str(out / f"{slug}.png"))
+    browser.close()
