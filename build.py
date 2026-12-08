@@ -102,3 +102,7 @@ with sync_playwright() as driver:
                 import base64
                 target.write_bytes(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAA0gAAAABCAYAAADkWI7iAAAAGklEQVR4nO3BAQ0AAADCoPdP7WYOoAAAALgBDSEAAcHKDnwAAAAASUVORK5CYII="))
     browser.close()
+
+# Campaign progress is an independent output; existing standings remain unchanged.
+from progress import build_progress
+build_progress(config, out, base)
