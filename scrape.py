@@ -1,4 +1,5 @@
 """Read the accessible standings provided by the public event search interface."""
+from urllib.parse import urlsplit
 import re
 from decimal import Decimal
 from playwright.sync_api import sync_playwright
@@ -38,8 +39,20 @@ def read_list(page, url, category):
 def collect(campaigns):
     boards = [[], []]
     with sync_playwright() as driver:
-        browser = driver.chromium.launch()
+        browser = driver.chromium.launch(channel="chromium")
         page = browser.new_page()
+        def resource_event(request, detail):
+            if request.resource_type in {"document", "script", "fetch", "xhr"}:
+                address = urlsplit(request.url)
+                print(f"Browser resource: {detail} {address.hostname}{address.path}", flush=True)
+
+        def check_response(response):
+            if response.status >= 400:
+                resource_event(response.request, response.status)
+
+        page.on("response", check_response)
+        page.on("requestfailed", lambda request: resource_event(request, request.failure))
+        page.on("pageerror", lambda error: print(f"Browser error: {error.name}: {error.message[:200]}", flush=True))
         for city, url in campaigns.items():
             for board, category in zip(boards, ("Teams","Individuals")):
                 records = read_list(page, url, category)
