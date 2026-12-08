@@ -32,3 +32,38 @@ base = os.environ.get("PAGES_URL","").rstrip("/")
 if base:
     url = escape(base+"/",quote=True)
     (out/"embed.txt").write_text(f'<iframe title="Walk4NF team and fundraiser standings" src="{url}" loading="lazy" style="width:100%;height:320px;border:0"></iframe>\n<p><a href="{url}" target="_blank" rel="noopener">Open full Walk4NF standings</a></p>')
+
+# Each campaign block expands in the parent page. Only its table is remote.
+table_css = """
+*{box-sizing:border-box}body{margin:0;background:white;color:#11334e;font:16px/1.4 system-ui,Arial,sans-serif}
+main{padding:0 clamp(8px,3vw,24px)}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:9px 5px;border-bottom:1px solid #e3ebef}
+thead th{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:#506779}
+th[scope=row]{overflow-wrap:anywhere}td:first-child{color:#506779;width:13%}
+th:last-child,td:last-child{text-align:right;white-space:nowrap}td:last-child{color:#04508b;font-weight:750}
+small{display:block;font-size:.82rem;font-weight:450;color:#506779}
+footer{padding:10px 5px;color:#506779;font-size:.8rem}
+"""
+snippets = []
+for slug, label, column, records in zip(
+    ("teams", "fundraisers"), ("Top 10 fundraising teams", "Top 10 individual fundraisers"),
+    ("Team / Walk", "Fundraiser / Walk"), boards
+):
+    ranking = sorted(records, key=lambda row: (-row[2], row[0], row[1]))[:10]
+    lines = []
+    for position, (name, city, amount) in enumerate(ranking, 1):
+        lines.append(f'<tr><td>{position:02d}</td><th scope="row">{escape(name)}<small>{escape(city)}</small></th><td>${amount:,.2f}</td></tr>')
+    table = (f'<table aria-label="{label}"><thead><tr><th>Rank</th><th>{column}</th><th>Raised</th></tr></thead>'
+             f'<tbody>{"".join(lines)}</tbody></table>') if lines else '<p>Standings begin with the first funds raised.</p>'
+    (out / f"{slug}.html").write_text(
+        f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        f'<title>{label}</title><style>{table_css}</style><main>{table}<footer>Walk4NF {year} · {stamp}</footer></main></html>')
+    if base:
+        snippet = f'''<details style="width:100%;box-sizing:border-box;margin:8px 0;background:white;border:1px solid #c1d2e2;border-radius:15px;overflow:hidden;font-family:system-ui,Arial,sans-serif">
+  <summary style="cursor:pointer;color:white;background:linear-gradient(105deg,#04508b,#006453 83%,#176a20);padding:15px 20px;font-size:20px;font-weight:700"><span style="display:inline-block;vertical-align:middle"><small style="display:block;font-size:13px;font-weight:600">Walk4NF · All walks</small>{label}</span></summary>
+  <iframe src="{escape(base,quote=True)}/{slug}.html" title="{label} across all Walk4NF events" loading="lazy" width="100%" height="640" style="display:block;width:100%;height:640px;border:0"></iframe>
+</details>'''
+        snippets.append(snippet)
+        (out / f"embed-{slug}.txt").write_text(snippet)
+if snippets:
+    (out / "embed.txt").write_text("\n".join(snippets))
