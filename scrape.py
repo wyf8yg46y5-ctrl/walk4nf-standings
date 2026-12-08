@@ -20,17 +20,23 @@ def read_list(page, url, category):
     other = "Individuals" if category == "Teams" else "Teams"
     page.get_by_role("heading", name=other, exact=True).wait_for(state="hidden")
     sort = page.get_by_role("combobox")
-    sort.select_option(label="Most raised")
-    page.get_by_text(re.compile(r"has raised \$")).first.wait_for(state="attached")
-    rows = page.get_by_text(re.compile(r"has raised \$.*out of their goal")).all_text_contents()
+    if sort.locator("option:checked").inner_text().strip() != "Most raised":
+        sort.select_option(label="Most raised")
+    kind = "team" if category == "Teams" else "fundraiser"
+    cards = page.locator(f'.p2p-search_result-supporter[data-type="{kind}"]:visible')
+    cards.first.locator(".p2p-search_supporter-raised").wait_for(state="visible", timeout=45000)
     records = []
-    for line in rows:
-        match = re.fullmatch(r"(.+?)\s+has raised\s+\$([\d,]+(?:\.\d+)?)\s+out of their goal.*", " ".join(line.split()))
-        if not match:
-            raise ValueError(f"Unexpected amount format on {url}: {line}")
-        records.append((match[1], Decimal(match[2].replace(",", ""))))
-    if not records or any(a[1] < b[1] for a,b in zip(records, records[1:])):
-        raise ValueError(f"Could not validate descending {category} standings on {url}")
+    for card in cards.all():
+        name = card.locator(".p2p-search_supporter-name").inner_text().strip()
+        raised = card.locator(".p2p-search_supporter-raised").inner_text()
+        match = re.search(r"\$\s*([\d,]+(?:\.\d+)?)\s*raised\b", raised, re.I)
+        if not name or not match:
+            raise ValueError(f"Unreadable {category} card at {url}: {name!r}, {raised!r}")
+        records.append((name, Decimal(match[1].replace(",", ""))))
+    if not records:
+        raise ValueError(f"No visible {category} cards at {url}")
+    if any(a[1] < b[1] for a, b in zip(records, records[1:])):
+        raise ValueError(f"Unexpected order at {url} ({category}): {records}")
     more = page.get_by_role("button", name=re.compile("load more|show more|next", re.I))
     if len(records) < 10 and any(button.is_enabled() for button in more.all()):
         raise ValueError(f"Check pagination on {url} before publishing")
