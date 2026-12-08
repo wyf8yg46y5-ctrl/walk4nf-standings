@@ -4,8 +4,17 @@ from decimal import Decimal
 from playwright.sync_api import sync_playwright
 
 def read_list(page, url, category):
-    page.goto(url, wait_until="domcontentloaded")
-    page.get_by_role("button", name=category, exact=True).click()
+       target = url.split("?", 1)[0] + "?type=team"
+    response = page.goto(target, wait_until="domcontentloaded", timeout=60000)
+    print(f"{category}: {page.url} — HTTP {response.status if response else 'unknown'}", flush=True)
+    try:
+        if category == "Individuals":
+            page.get_by_role("button", name="Individuals", exact=True).click(timeout=45000)
+        page.get_by_role("heading", name=category, exact=True).wait_for(timeout=45000)
+    except Exception:
+        print("Page title:", page.title(), flush=True)
+        print("Page text:", page.locator("body").inner_text()[:1000], flush=True)
+        raise
     other = "Individuals" if category == "Teams" else "Teams"
     page.get_by_role("heading", name=other, exact=True).wait_for(state="hidden")
     sort = page.get_by_role("combobox")
