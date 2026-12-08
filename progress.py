@@ -5,22 +5,19 @@ from html import escape
 from datetime import datetime, timezone
 from pathlib import Path
 
-MONEY = r'\$\s*([0-9][0-9,]*(?:\.\d{1,2})?)'
-PATTERNS = [
-    MONEY + r'\s*(?:USD\s*)?raised\s*(?:of|out of|/)?\s*' + MONEY + r'\s*(?:USD\s*)?goal\b',
-    MONEY + r'\s*(?:USD\s*)?(?:raised\s*)?(?:of|out of)\s*(?:our\s*)?' + MONEY + r'\s*(?:USD\s*)?goal\b',
-    MONEY + r'\s*(?:raised\s*)?(?:of|out of)\s*(?:our\s*)?' + MONEY + r'\s*(?:fundraising\s*)?goal\b',
-    r'\braised\s*:?\s*' + MONEY + r'\s*goal\s*:?\s*' + MONEY,
-]
+MONEY = r'\$\s*([0-9][0-9,]*(?:\.\d+)?)\s*([KMB])?'
+CAMPAIGN_PATTERN = (r"\bwe['’]ve\s+raised\s*:?\s*" + MONEY
+                    + r"\s*our\s+goal\s*:?\s*" + MONEY + r"(?![\w.,])")
+
+def parse_money(number, suffix):
+    return Decimal(number.replace(',', '')) * {'':1,'K':1000,'M':1000000,'B':1000000000}[suffix.upper()]
 
 def extract(text):
-    text = re.sub(r'\s+', ' ', text).strip()
     pairs = set()
-    for pattern in PATTERNS:
-        for a,b in re.findall(pattern, text, re.I):
-            pairs.add((Decimal(a.replace(',', '')), Decimal(b.replace(',', ''))))
+    for a, sa, b, sb in re.findall(CAMPAIGN_PATTERN, text, re.I):
+        pairs.add((parse_money(a, sa), parse_money(b, sb)))
     if len(pairs) != 1:
-        raise ValueError(f'Expected one unambiguous raised/goal pair; found {len(pairs)}')
+        raise ValueError(f'Expected one unambiguous campaign raised/goal pair; found {len(pairs)}')
     raised, goal = pairs.pop()
     if raised < 0 or goal <= 0:
         raise ValueError('Invalid campaign amounts')
@@ -60,7 +57,7 @@ def render(city, year, raised, goal, sample=False):
     label = 'DEMO DATA · ' if sample else ''
     return f'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Walk4NF {escape(city)} progress</title><style>
 *{{box-sizing:border-box}}body{{margin:0;font:16px/1.25 Arial,sans-serif}}main{{background:{bg};color:#04508b;border:1px solid #c1d2e2;border-radius:10px;padding:12px 16px;max-width:620px}}.eyebrow{{font-size:12px;letter-spacing:.7px;font-weight:bold}}h1{{font-size:20px;margin:4px 0 8px}}.top{{display:flex;align-items:center;justify-content:space-between;gap:12px}}.percent{{font-size:30px;font-weight:800;color:#147d0b;white-space:nowrap}}.track{{background:#c1d2e2;height:13px;border-radius:20px;overflow:hidden}}.fill{{background:{fill};height:100%;width:{min(pct,100):.3f}%}}.bottom{{display:flex;justify-content:space-between;gap:8px;margin-top:7px;font-size:14px}}footer{{margin-top:6px;font-size:10px;color:#506779}}
-</style><main><div class="top"><div><div class="eyebrow">{label}WALK4NF {escape(city.upper())} · {year}</div><h1>{headline}</h1></div><div class="percent">{displayed}%</div></div><div class="track" role="progressbar" aria-label="Fundraising progress" aria-valuenow="{min(displayed,100)}" aria-valuemin="0" aria-valuemax="100"><div class="fill"></div></div><div class="bottom"><strong>{money(raised)} raised</strong><span>{money(goal)} goal</span></div><footer>Updated {stamp}</footer></main></html>'''
+</style><main><div class="top"><div><div class="eyebrow">{label}WALK4NF {escape(city.upper())} · {year}</div><h1>{headline}</h1></div><div class="percent">≈{displayed}%</div></div><div class="track" role="progressbar" aria-label="Fundraising progress" aria-valuenow="{min(displayed,100)}" aria-valuemin="0" aria-valuemax="100"><div class="fill"></div></div><div class="bottom"><strong>≈ {money(raised)} raised</strong><span>{money(goal)} goal</span></div><footer>Based on public campaign figures (may be rounded) · Updated {stamp}</footer></main></html>'''
 
 def embed(base, slug, city):
     url = escape(base.rstrip('/')+'/progress/'+slug, quote=True)
